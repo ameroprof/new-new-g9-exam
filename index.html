@@ -61,6 +61,7 @@
         <li>اقرأ كل سؤال جيداً قبل اختيار الإجابة.</li>
         <li>يتم حفظ الإجابات على الخادم، ولا يعتمد الحفظ قبل ظهور تأكيد الخادم.</li>
         <li>يمكن مراجعة الإجابات قبل التسليم النهائي.</li>
+        <li>مهمتا البرمجة تستخدمان محاكاة تعليمية مبسطة، وليستا محرر Scratch 3.0 الأصلي؛ يصحح الخادم اللبنات ويعيد تشغيلها مستقلاً.</li>
         <li>لن يسمح للطالب ببدء محاولة ثانية بعد التسليم.</li>
       </ul>
       <button id="startExamButton" class="primary-button">بدء الامتحان</button>
@@ -80,6 +81,7 @@
           <div class="question-meta">
             <span id="questionNumber">السؤال 1</span>
             <span id="questionMarks">درجة واحدة</span>
+            <span id="answerProgress" aria-live="polite"></span>
           </div>
           <h2 id="questionStem"></h2>
           <div id="answerArea"></div>
