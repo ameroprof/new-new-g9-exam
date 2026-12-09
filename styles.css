@@ -140,6 +140,7 @@ button { cursor: pointer; }
 
 .question-panel { min-height: 430px; padding: 24px; }
 .question-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+.question-meta span:last-child { color: var(--teal); font-weight: 700; }
 .question-panel h2 { min-height: 58px; font-size: 21px; margin: 14px 0 22px; }
 .answer-options { display: grid; gap: 9px; }
 .answer-option { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
@@ -154,6 +155,11 @@ button { cursor: pointer; }
 .text-answer { height: 48px; }
 .analysis-answer { min-height: 130px; resize: vertical; }
 .question-actions { display: flex; justify-content: space-between; margin-top: 24px; }
+.order-list { display: grid; gap: 8px; padding-right: 28px; }
+.order-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; background: #fff; }
+.order-controls { display: flex; gap: 5px; }
+.order-controls button { width: 36px; height: 34px; border: 1px solid var(--line); border-radius: 5px; background: #f7f9fa; color: var(--ink); }
+.order-controls button:disabled { opacity: .4; }
 
 .scratch-editor { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.5fr); gap: 12px; }
 .scratch-panel { min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
@@ -195,6 +201,12 @@ button { cursor: pointer; }
 .review-summary { display: grid; gap: 8px; margin: 18px 0; }
 .review-row { display: grid; grid-template-columns: 90px 1fr; gap: 10px; border-bottom: 1px solid var(--line); padding: 8px 0; }
 #attemptDetail pre { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 Consolas, monospace; }
+#attemptDetail .answer-card { display: grid; gap: 8px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+#attemptDetail .answer-card p { margin: 0; line-height: 1.6; }
+#attemptDetail .answer-card pre { margin: 0; padding: 10px; border-radius: 5px; background: #f5f7f8; font: inherit; font-size: 14px; line-height: 1.65; }
+#attemptDetail .auto-criteria { display: grid; gap: 5px; margin: 0; padding: 10px 28px 10px 10px; border-radius: 5px; background: #f4f8fa; }
+#attemptDetail .criterion-passed { color: #176345; }
+#attemptDetail .criterion-failed { color: #9c3d31; }
 .submit-actions { display: flex; justify-content: space-between; gap: 10px; }
 .success-panel { text-align: center; }
 .success-mark { width: 64px; height: 64px; display: grid; place-items: center; margin: 0 auto 12px; border-radius: 50%; background: #daf1e6; color: var(--green); font-size: 34px; }
