@@ -21,6 +21,31 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('ar-JO');
 }
 
+function readableAnswer(answer, type) {
+  if (answer === null || answer === undefined || answer === '') return 'لم يجب عن السؤال';
+  if (typeof answer === 'boolean') return answer ? 'صح' : 'خطأ';
+  if (Array.isArray(answer)) return answer.join(' ← ');
+  if (type === 'practical' && answer && Array.isArray(answer.blocks)) {
+    const labels = {
+      'green-flag': 'عند النقر على العلم الأخضر',
+      'set-variable': 'اجعل المتغير',
+      'change-variable': 'غيّر المتغير بمقدار',
+      'repeat-start': 'كرّر',
+      'repeat-end': 'نهاية التكرار',
+      'if-variable': 'إذا كانت قيمة المتغير',
+      'if-edge': 'إذا كان يلامس الحافة',
+      'if-end': 'نهاية الشرط',
+      say: 'قل',
+    };
+    return answer.blocks.map(block => {
+      const values = block.values || {};
+      const details = Object.keys(values).map(key => `${key}: ${values[key]}`).join('، ');
+      return `${labels[block.type] || block.type}${details ? ` (${details})` : ''}`;
+    }).join('\n') || 'لم تُضف لبنات';
+  }
+  return typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2);
+}
+
 async function login(event) {
   event.preventDefault();
   el('teacherLoginError').textContent = '';
@@ -126,13 +151,12 @@ async function viewAttempt(attempt) {
     const summary = document.createElement('p');
     summary.textContent = `الحالة: ${statusText(result.attempt)} | البدء: ${formatDate(result.attempt.startedAt)} | التسليم: ${formatDate(result.attempt.submittedAt)}`;
     const scoreSummary = document.createElement('p');
-    scoreSummary.textContent = `التصحيح الآلي: ${result.attempt.rawScore ?? 0} من 40 | العلامة الحالية: ${result.attempt.finalScore ?? 0} من 40 | إجابات بانتظار التقييم: ${result.attempt.pendingReviews ?? 0}`;
+    scoreSummary.textContent = `المجموع المصحح آلياً: ${result.attempt.rawScore ?? 0} من ${result.attempt.automatedMaxScore} | العلامة الحالية: ${result.attempt.finalScore ?? 0} من 40 | الجزء اليدوي الأقصى: ${result.attempt.manualMaxScore} | إجابات بانتظار التقييم: ${result.attempt.pendingReviews ?? 0}`;
     section.append(heading, summary, scoreSummary);
 
     result.answers.forEach(answer => {
       const div = document.createElement('div');
-      div.className = 'review-row';
-      div.style.gridTemplateColumns = '1fr';
+      div.className = 'answer-card';
       const question = document.createElement('strong');
       question.textContent = `${answer.questionId} — ${answer.maxMarks} علامات`;
       const prompt = document.createElement('p');
@@ -140,16 +164,35 @@ async function viewAttempt(attempt) {
       const responseLabel = document.createElement('strong');
       responseLabel.textContent = 'إجابة الطالب';
       const response = document.createElement('pre');
-      response.textContent = answer.answer === null || answer.answer === '' ? 'لم يجب عن السؤال' : typeof answer.answer === 'string' ? answer.answer : JSON.stringify(answer.answer, null, 2);
+      response.textContent = readableAnswer(answer.answer, answer.type);
       const expectedLabel = document.createElement('strong');
       expectedLabel.textContent = 'الإجابة النموذجية';
       const expected = document.createElement('pre');
-      expected.textContent = typeof answer.expectedAnswer === 'string' ? answer.expectedAnswer : JSON.stringify(answer.expectedAnswer, null, 2);
+      expected.textContent = readableAnswer(answer.expectedAnswer, answer.type);
       const autoResult = document.createElement('p');
-      autoResult.textContent = (answer.type === 'mc' || answer.type === 'tf')
+      autoResult.textContent = (answer.type === 'mc' || answer.type === 'tf' || answer.type === 'order' || answer.type === 'practical')
         ? `التصحيح الآلي: ${answer.autoScore} من ${answer.maxMarks}`
         : answer.reviewStatus === 'reviewed' ? 'تم تقييمه يدوياً' : 'يتطلب تقييماً يدوياً';
       div.append(question, prompt, responseLabel, response, expectedLabel, expected, autoResult);
+      if (answer.reference || answer.learningOutcome || answer.teacherNote) {
+        const note = document.createElement('p');
+        note.textContent = [answer.reference && `المرجع: ${answer.reference}`, answer.learningOutcome && `ناتج التعلم: ${answer.learningOutcome}`, answer.teacherNote && `ملاحظة للمعلم: ${answer.teacherNote}`].filter(Boolean).join(' | ');
+        div.appendChild(note);
+      }
+      if (answer.autoDetails && Array.isArray(answer.autoDetails.criteria)) {
+        const criteria = document.createElement('ul');
+        criteria.className = 'auto-criteria';
+        answer.autoDetails.criteria.forEach(item => {
+          const criterion = document.createElement('li');
+          criterion.className = item.passed ? 'criterion-passed' : 'criterion-failed';
+          criterion.textContent = `${item.passed ? '✓' : '✗'} ${item.label} — ${item.passed ? item.marks : 0} من ${item.marks}`;
+          criteria.appendChild(criterion);
+        });
+        const test = document.createElement('p');
+        const run = answer.autoDetails.testResults || {};
+        test.textContent = `اختبار الخادم: القيمة النهائية ${run.finalValue === null ? 'غير متاحة' : run.finalValue} | الرسائل: ${(run.messages || []).join('، ') || 'لا توجد'} | عدد العمليات: ${run.operationCount || 0}`;
+        div.append(criteria, test);
+      }
 
       const score = document.createElement('input');
       score.type = 'number';
