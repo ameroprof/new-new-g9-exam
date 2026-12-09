@@ -75,15 +75,24 @@ function escapeHtml(value) {
 function renderQuestionNav() {
   const nav = el('questionNav');
   nav.innerHTML = '';
+  const progress = el('answerProgress');
+  if (progress) progress.textContent = `تمت الإجابة عن ${state.questions.filter(question => isQuestionAnswered(question, state.answers[question.id])).length} من ${state.questions.length}`;
   state.questions.forEach((question, index) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = index + 1;
-    button.className = state.answers[question.id] !== undefined ? 'answered' : '';
+    button.className = isQuestionAnswered(question, state.answers[question.id]) ? 'answered' : '';
     if (index === state.currentIndex) button.classList.add('active');
     button.addEventListener('click', () => { state.currentIndex = index; renderQuestion(); });
     nav.appendChild(button);
   });
+}
+
+function isQuestionAnswered(question, answer) {
+  if (answer === undefined || answer === null || answer === '') return false;
+  if (question.type === 'order') return Array.isArray(answer) && answer.length === question.items.length;
+  if (question.type === 'practical') return Boolean(answer && Array.isArray(answer.blocks) && answer.blocks.length);
+  return true;
 }
 
 function renderQuestion() {
@@ -128,6 +137,34 @@ function renderQuestion() {
     area.appendChild(wrap);
   } else if (question.type === 'practical') {
     renderScratchEditor(area, question);
+  } else if (question.type === 'order') {
+    const items = Array.isArray(state.answers[question.id]) ? [...state.answers[question.id]] : [...question.items];
+    const list = document.createElement('ol');
+    list.className = 'order-list';
+    items.forEach((item, index) => {
+      const row = document.createElement('li');
+      row.className = 'order-item';
+      const text = document.createElement('span');
+      text.textContent = item;
+      const controls = document.createElement('span');
+      controls.className = 'order-controls';
+      [['↑', -1, 'تقديم'], ['↓', 1, 'تأخير']].forEach(([symbol, offset, label]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = symbol;
+        button.disabled = index + offset < 0 || index + offset >= items.length;
+        button.setAttribute('aria-label', `${label}: ${item}`);
+        button.addEventListener('click', () => {
+          [items[index], items[index + offset]] = [items[index + offset], items[index]];
+          setAnswer(question.id, items);
+          renderQuestion();
+        });
+        controls.appendChild(button);
+      });
+      row.append(text, controls);
+      list.appendChild(row);
+    });
+    area.appendChild(list);
   } else {
     const field = document.createElement('textarea');
     field.className = question.mark >= 4 ? 'analysis-answer' : 'text-answer';
@@ -177,7 +214,7 @@ function renderScratchEditor(area, question) {
   editor.className = 'scratch-editor';
   const hint = document.createElement('p');
   hint.className = 'practical-hint';
-  hint.textContent = 'ابنِ برنامجك باختيار اللبنات أو سحبها، ثم اضغط تشغيل لمشاهدة النتيجة على المنصة.';
+  hint.textContent = 'هذه بيئة محاكاة تعليمية مبسطة وليست محرر Scratch 3.0 الأصلي. رتّب اللبنات، شغّل البرنامج لمعاينة النتيجة؛ ويُصحّح الخادم اللبنات ويعيد تشغيلها مستقلاً.';
   area.appendChild(hint);
   if (answer.previousResponse) {
     const previousResponse = document.createElement('p');
@@ -240,11 +277,14 @@ function renderScratchEditor(area, question) {
       empty.textContent = 'اختر لبنة أو اسحبها إلى هنا لبناء برنامجك.';
       workspace.appendChild(empty);
     }
+    let nestingDepth = 0;
     answer.blocks.forEach((block, index) => {
       const definition = SCRATCH_BLOCKS.find(item => item.type === block.type);
       if (!definition) return;
+      if (block.type === 'repeat-end' || block.type === 'if-end') nestingDepth = Math.max(0, nestingDepth - 1);
       const row = document.createElement('div');
       row.className = `workspace-block ${definition.category}`;
+      row.style.marginRight = `${nestingDepth * 20}px`;
       const title = document.createElement('span');
       title.textContent = definition.label;
       row.appendChild(title);
@@ -286,6 +326,7 @@ function renderScratchEditor(area, question) {
       });
       row.appendChild(controls);
       workspace.appendChild(row);
+      if (block.type === 'repeat-start' || block.type === 'if-edge' || block.type === 'if-variable') nestingDepth++;
     });
   }
 
@@ -461,7 +502,7 @@ function updateTimer() {
 }
 
 function prepareQuestions(modelId) {
-  const model = state.publicData.models.find(m => `MODEL-${m.id.charCodeAt(0) - 64}` === modelId);
+  const model = state.publicData.models.find(m => m.backendId === modelId);
   if (!model) {
     state.model = { id: 'A', name: 'النموذج أ' };
   } else {
@@ -515,7 +556,7 @@ async function loginStudent(event) {
 async function startExam() {
   el('startError').textContent = '';
   try {
-    let result = await api('startAttempt', { studentId: state.student.student_id, examId: 'EXAM-2026-G9-DIGITAL' });
+    let result = await api('startAttempt', { studentId: state.student.student_id, examId: 'EXAM-2026-G9-SCRATCH-2' });
     if (!result.ok && result.status === 'active' && result.attemptId) {
       const restored = await api('getAttempt', { attemptId: result.attemptId });
       if (!restored.ok) throw new Error(restored.error);
@@ -560,6 +601,8 @@ function renderReview() {
       if (value.run?.ran) response += ' — تم تشغيل البرنامج';
     } else if (typeof value === 'boolean') {
       response = value ? 'صح' : 'خطأ';
+    } else if (Array.isArray(value)) {
+      response = value.join(' ← ');
     }
     const row = document.createElement('div');
     row.className = 'review-row';
